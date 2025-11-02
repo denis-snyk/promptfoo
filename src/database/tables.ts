@@ -87,6 +87,7 @@ export const evalResultsTable = sqliteTable(
       .references(() => evalsTable.id),
     promptIdx: integer('prompt_idx').notNull(),
     testIdx: integer('test_idx').notNull(),
+    uniqueTestId: text('unique_test_id'),
 
     testCase: text('test_case', { mode: 'json' }).$type<AtomicTestCase>().notNull(),
     prompt: text('prompt', { mode: 'json' }).$type<Prompt>().notNull(),

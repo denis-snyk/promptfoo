@@ -77,6 +77,7 @@ export default class EvalResult {
       metadata,
       failureReason,
       testCase,
+      uniqueTestId,
     } = result;
 
     const args = {
@@ -90,6 +91,7 @@ export default class EvalResult {
       },
       promptIdx: result.promptIdx,
       testIdx: result.testIdx,
+      uniqueTestId,
       prompt,
       promptId: hashPrompt(prompt),
       error: error?.toString(),
@@ -226,6 +228,7 @@ export default class EvalResult {
   description?: string | null;
   promptIdx: number;
   testIdx: number;
+  uniqueTestId?: string;
   testCase: AtomicTestCase;
   prompt: Prompt;
   promptId: string;
@@ -248,6 +251,7 @@ export default class EvalResult {
     evalId: string;
     promptIdx: number;
     testIdx: number;
+    uniqueTestId?: string | null;
     testCase: AtomicTestCase;
     prompt: Prompt;
     promptId?: string | null;
@@ -269,6 +273,7 @@ export default class EvalResult {
 
     this.promptIdx = opts.promptIdx;
     this.testIdx = opts.testIdx;
+    this.uniqueTestId = opts.uniqueTestId ?? undefined;
     this.testCase = opts.testCase;
     this.prompt = opts.prompt;
     this.promptId = opts.promptId || hashPrompt(opts.prompt);
@@ -342,6 +347,7 @@ export default class EvalResult {
       prompt,
       promptId: this.promptId,
       promptIdx: this.promptIdx,
+      uniqueTestId: this.uniqueTestId,
       provider: { id: this.provider.id, label: this.provider.label },
       response,
       score: this.score,

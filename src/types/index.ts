@@ -145,6 +145,7 @@ export interface RunEvalOptions {
   testIdx: number;
   promptIdx: number;
   repeatIndex: number;
+  uniqueTestId?: string;
 
   conversations?: EvalConversations;
   registers?: EvalRegisters;
@@ -266,6 +267,7 @@ export interface EvaluateResult {
   description?: string; // on the new version 2, this is stored per-result // FIXME(ian): The EvalResult model doesn't pass this through, but that's ok since we can use testCase.description?
   promptIdx: number; // on the new version 2, this is stored per-result
   testIdx: number; // on the new version 2, this is stored per-result
+  uniqueTestId?: string;
   testCase: AtomicTestCase; // on the new version 2, this is stored per-result
   promptId: string; // on the new version 2, this is stored per-result
   provider: Pick<ProviderOptions, 'id' | 'label'>;

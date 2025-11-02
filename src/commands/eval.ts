@@ -19,7 +19,7 @@ import { loadApiProvider } from '../providers/index';
 import { createShareableUrl, isSharingEnabled } from '../share';
 import { generateTable } from '../table';
 import telemetry from '../telemetry';
-import { CommandLineOptionsSchema, OutputFileExtension, TestSuiteSchema } from '../types/index';
+import { CommandLineOptionsSchema, OutputFileExtension, TestSuiteSchema, type EvaluateResult } from '../types/index';
 import { isApiProvider } from '../types/providers';
 import { checkCloudPermissions } from '../util/cloud';
 import { clearConfigCache, loadDefaultConfig } from '../util/config/default';
@@ -545,6 +545,25 @@ export async function doEval(
     let failures = 0;
     let errors = 0;
     const tokenUsage = createEmptyTokenUsage();
+    const uniqueTestStats = new Map<string, { successes: number, failures: number, successRate: number }>();
+    evalRecord.results.forEach((result) => {
+      if (!result.uniqueTestId) {
+        return;
+      }
+      if (!uniqueTestStats.has(result.uniqueTestId)) {
+        uniqueTestStats.set(result.uniqueTestId, { successes: 0, failures: 0, successRate: 0 });
+      }
+      const stats = uniqueTestStats.get(result.uniqueTestId)!;
+      if (result.success) {
+        stats.successes += 1;
+      } else {
+        stats.failures += 1;
+      }
+    });
+
+    uniqueTestStats.forEach((stats) => {
+      stats.successRate = stats.successes * 100 / (stats.successes + stats.failures);
+    })
 
     // Calculate our total successes and failures
     for (const prompt of evalRecord.prompts) {
@@ -846,10 +865,31 @@ export async function doEval(
           );
       }
     } else {
-      const passRateThreshold = getEnvFloat('PROMPTFOO_PASS_RATE_THRESHOLD', 100);
-      const failedTestExitCode = getEnvInt('PROMPTFOO_FAILED_TEST_EXIT_CODE', 100);
+      const passRateThresholdRaw = getEnvFloat('PROMPTFOO_PASS_RATE_THRESHOLD', 100);
+      const passRateThreshold = Number.isFinite(passRateThresholdRaw) ? passRateThresholdRaw : 100;
+      const repeatedTestPassRateThresholdRaw = getEnvFloat('PROMPTFOO_TEST_REPEAT_PASS_RATE_THRESHOLD', 100);
+      const repeatedTestPassRateThreshold = Number.isFinite(repeatedTestPassRateThresholdRaw) ? repeatedTestPassRateThresholdRaw : 100;
+      const failedTestExitCodeRaw = getEnvInt('PROMPTFOO_FAILED_TEST_EXIT_CODE', 100);
+      const failedTestExitCode = Number.isSafeInteger(failedTestExitCodeRaw) ? failedTestExitCodeRaw : 100;
+      
+      let failedUniqueTestThreshold = false
+      uniqueTestStats.forEach((stats) => {
+        if (stats.successRate < repeatedTestPassRateThreshold) {
+          failedUniqueTestThreshold = true;
+          logger.info(
+            chalk.white(
+              `Unique test pass rate of ${chalk.red.bold(stats.successRate.toFixed(2))}${chalk.red('%')} is below the threshold of ${chalk.red.bold(repeatedTestPassRateThreshold)}${chalk.red('%')}`,
+            ),
+          );
+        }
+      });
+      if (failedUniqueTestThreshold) {
+        process.exitCode = failedTestExitCode;
+        return ret;
+      }
 
-      if (passRate < (Number.isFinite(passRateThreshold) ? passRateThreshold : 100)) {
+
+      if (passRate < passRateThreshold) {
         if (getEnvFloat('PROMPTFOO_PASS_RATE_THRESHOLD') !== undefined) {
           logger.info(
             chalk.white(
@@ -857,7 +897,7 @@ export async function doEval(
             ),
           );
         }
-        process.exitCode = Number.isSafeInteger(failedTestExitCode) ? failedTestExitCode : 100;
+        process.exitCode = failedTestExitCode;
         return ret;
       }
     }

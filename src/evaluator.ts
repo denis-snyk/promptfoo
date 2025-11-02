@@ -268,6 +268,7 @@ export async function runEval({
   registers,
   isRedteam,
   abortSignal,
+  uniqueTestId,
 }: RunEvalOptions): Promise<EvaluateResult[]> {
   // Use the original prompt to set the label, not renderedPrompt
   const promptLabel = prompt.label;
@@ -438,6 +439,7 @@ export async function runEval({
       },
       promptIdx,
       testIdx,
+      uniqueTestId,
       testCase: test,
       promptId: prompt.id || '',
       tokenUsage: createEmptyTokenUsage(),
@@ -563,6 +565,7 @@ export async function runEval({
         latencyMs,
         promptIdx,
         testIdx,
+        uniqueTestId,
         testCase: test,
         promptId: prompt.id || '',
       },
@@ -1009,15 +1012,20 @@ class Evaluator {
 
       const numRepeat = this.options.repeat || 1;
       for (let repeatIndex = 0; repeatIndex < numRepeat; repeatIndex++) {
-        for (const vars of varCombinations) {
+        // TODO do we need another id here?
+        for (let varIndex = 0; varIndex < varCombinations.length; varIndex++) {
+          const vars = varCombinations[varIndex];
           let promptIdx = 0;
           // Order matters - keep provider in outer loop to reduce need to swap models during local inference.
-          for (const provider of testSuite.providers) {
-            for (const prompt of testSuite.prompts) {
+          for (let providerIndex = 0; providerIndex < testSuite.providers.length; providerIndex++) {
+            const provider = testSuite.providers[providerIndex];
+            for (let promptIndex = 0; promptIndex < testSuite.prompts.length; promptIndex++) {
+              const prompt = testSuite.prompts[promptIndex];
               const providerKey = provider.label || provider.id();
               if (!isAllowedPrompt(prompt, testSuite.providerPromptMap?.[providerKey])) {
                 continue;
               }
+              const uniqueTestId = `var:${varIndex}:provider:${providerIndex}:prompt:${promptIndex}`;
               runEvalOptions.push({
                 delay: options.delay || 0,
                 provider,
@@ -1050,8 +1058,9 @@ class Evaluator {
                 })(),
                 nunjucksFilters: testSuite.nunjucksFilters,
                 testIdx,
-                promptIdx,
                 repeatIndex,
+                promptIdx,
+                uniqueTestId,
                 evaluateOptions: options,
                 conversations: this.conversations,
                 registers: this.registers,
@@ -1182,6 +1191,7 @@ class Evaluator {
         numComplete++;
 
         try {
+          // TODO should I add it here?
           await this.evalRecord.addResult(row);
         } catch (error) {
           const resultSummary = summarizeEvaluateResultForLogging(row);
@@ -1331,6 +1341,7 @@ class Evaluator {
           latencyMs: timeoutMs,
           promptIdx: evalStep.promptIdx,
           testIdx: evalStep.testIdx,
+          uniqueTestId: evalStep.uniqueTestId,
           testCase: evalStep.test,
           promptId: evalStep.prompt.id || '',
         };
@@ -1672,6 +1683,7 @@ class Evaluator {
       }
     }
 
+    // or here?
     await this.evalRecord.addPrompts(prompts);
 
     // Clean up progress reporters and timers
@@ -1714,6 +1726,7 @@ class Evaluator {
             latencyMs: Date.now() - startTime,
             promptIdx: evalStep.promptIdx,
             testIdx: evalStep.testIdx,
+            uniqueTestId: evalStep.uniqueTestId,
             testCase: evalStep.test,
             promptId: evalStep.prompt.id || '',
           } as EvaluateResult;

@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+description: Testing with repeat pass rate threshold
+
+prompts:
+  - '{{count_of_passes}}'
+
+providers:
+  - id: file://./unreliableProvider.mjs
+    label: 'Unreliable Provider'
+
+tests:
+  - vars:
+      count_of_passes: '7'
+    assert:
+      - type: contains
+        value: 'PASS'
+  - vars:
+      count_of_passes: '9'
+    assert:
+      - type: contains
+        value: 'PASS'
+
+env:
+  PROMPTFOO_TEST_REPEAT_PASS_RATE_THRESHOLD: 10
+  PROMPTFOO_PASS_RATE_THRESHOLD: 10
